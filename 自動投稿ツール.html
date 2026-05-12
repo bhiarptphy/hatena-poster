@@ -1,0 +1,517 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<title>はてな自動投稿</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700;900&family=JetBrains+Mono:wght@500&display=swap');
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{--ink:#111;--paper:#f7f6f3;--mid:#777;--faint:#e2dfd9;--card:#fff;--r:12px;
+      --red:#c0392b;--green:#1a6e30;--blue:#1a5fb4;--amber:#b07d10}
+html{background:var(--paper)}
+body{font-family:'Noto Sans JP',sans-serif;color:var(--ink);
+     display:flex;flex-direction:column;align-items:center;
+     padding:24px 14px 80px;min-height:100vh}
+
+/* ─ サーバーバー ─ */
+.srv{width:100%;max-width:520px;border-radius:10px;padding:11px 15px;margin-bottom:18px;
+     display:flex;align-items:center;gap:9px;font-size:.78rem;font-weight:500;
+     border:1.5px solid var(--faint);background:var(--card);transition:all .3s}
+.srv.ok {border-color:#a0d8b0;background:#f0faf3;color:var(--green)}
+.srv.err{border-color:#f0bdb5;background:#fdf0ee;color:var(--red)}
+.dot{width:8px;height:8px;border-radius:50%;background:currentColor;flex-shrink:0}
+.srv.ok .dot{animation:blink 2s infinite}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.3}}
+
+/* ─ ヘッダー ─ */
+.hd{width:100%;max-width:520px;margin-bottom:22px;text-align:center}
+.tag{display:inline-block;font-size:9px;font-weight:700;letter-spacing:.15em;text-transform:uppercase;
+     color:var(--red);background:#fdf0ee;border:1px solid #f0bdb5;
+     border-radius:99px;padding:3px 11px;margin-bottom:9px}
+h1{font-size:clamp(1.3rem,5vw,1.8rem);font-weight:900;letter-spacing:-.03em;margin-bottom:4px}
+.sub{font-size:.78rem;color:var(--mid);line-height:1.65}
+
+/* ─ カード ─ */
+.card{width:100%;max-width:520px;background:var(--card);border:1px solid var(--faint);
+      border-radius:var(--r);padding:18px 18px;margin-bottom:10px;
+      box-shadow:0 1px 4px rgba(0,0,0,.05)}
+.sh{display:flex;align-items:center;gap:11px;margin-bottom:13px}
+.sn{width:24px;height:24px;border-radius:50%;background:var(--ink);color:#fff;
+    font-size:10px;font-weight:700;display:grid;place-items:center;flex-shrink:0}
+.st{font-size:.88rem;font-weight:700}.ss{font-size:.68rem;color:var(--mid);margin-top:1px}
+
+/* ─ フォーム ─ */
+.f{margin-bottom:9px}.f:last-child{margin-bottom:0}
+.f label{display:block;font-size:.66rem;font-weight:700;letter-spacing:.05em;
+          color:var(--mid);margin-bottom:3px;text-transform:uppercase}
+.f input,.f select{width:100%;padding:11px 13px;border:1px solid var(--faint);border-radius:8px;
+                   font-family:'JetBrains Mono',monospace;font-size:.8rem;color:var(--ink);
+                   background:var(--paper);outline:none;-webkit-appearance:none;
+                   transition:border-color .15s}
+.f input:focus,.f select:focus{border-color:var(--blue)}
+.f input[type=password]{letter-spacing:.1em}
+.f input::placeholder{color:#ccc;letter-spacing:0}
+.lh{font-size:.67rem;color:var(--blue);margin-top:3px;display:block;text-decoration:none}
+.lh:hover,.lh:active{text-decoration:underline}
+.r2{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+
+/* ─ ガイドボックス ─ */
+.guide{background:#e8f4fd;border:1px solid #90caf9;border-radius:9px;
+       padding:11px 13px;margin-bottom:13px;font-size:.74rem;line-height:1.85}
+.guide a{color:var(--blue)}
+
+/* ─ テストボタン ─ */
+.test-row{display:flex;gap:8px;align-items:center;margin-top:12px}
+.btn-test{padding:9px 15px;background:var(--paper);border:1px solid var(--faint);
+          border-radius:8px;font-family:inherit;font-size:.78rem;font-weight:700;
+          cursor:pointer;color:var(--ink);white-space:nowrap;-webkit-tap-highlight-color:transparent}
+.btn-test:active{opacity:.7}
+.btn-test:disabled{opacity:.4;cursor:not-allowed}
+.test-res{font-size:.72rem;flex:1;line-height:1.5}
+.test-res.ok{color:var(--green)}.test-res.err{color:var(--red)}
+
+/* ─ メインボタン ─ */
+.run{width:100%;max-width:520px;padding:16px;background:var(--ink);color:#fff;border:none;
+     border-radius:var(--r);font-family:'Noto Sans JP',sans-serif;font-size:.92rem;font-weight:700;
+     cursor:pointer;margin-top:8px;display:flex;align-items:center;justify-content:center;gap:9px;
+     box-shadow:0 4px 14px rgba(0,0,0,.2);-webkit-tap-highlight-color:transparent;
+     transition:background .15s,transform .1s}
+.run:active{transform:scale(.97)}
+.run:disabled{background:#aaa;box-shadow:none;cursor:not-allowed}
+.run.on{background:var(--green)}
+
+/* ─ チップス ─ */
+.chips{width:100%;max-width:520px;display:none;flex-wrap:wrap;gap:5px;margin-top:8px}
+.chips.v{display:flex}
+.chip{font-family:'JetBrains Mono',monospace;font-size:.68rem;font-weight:500;
+      padding:4px 10px;border-radius:99px;border:1px solid var(--faint);
+      background:var(--card);color:var(--mid);transition:all .25s}
+.chip.a{border-color:var(--blue);color:var(--blue);background:#e8f0fc}
+.chip.d{border-color:var(--green);color:var(--green);background:#eef7f1}
+.chip.e{border-color:var(--red);color:var(--red);background:#fdf0ee}
+
+/* ─ プログレス ─ */
+.pw{width:100%;max-width:520px;display:none;margin-top:12px}
+.pw.v{display:block}
+.pl{font-size:.7rem;color:var(--mid);margin-bottom:5px;display:flex;justify-content:space-between}
+.pt{height:4px;background:var(--faint);border-radius:2px;overflow:hidden}
+.pb{height:100%;background:var(--ink);border-radius:2px;transition:width .5s;width:0}
+
+/* ─ タスク ─ */
+.tl{width:100%;max-width:520px;display:none;flex-direction:column;gap:5px;margin-top:8px}
+.tl.v{display:flex}
+.tk{display:flex;align-items:center;gap:10px;padding:11px 13px;background:var(--card);
+    border:1px solid var(--faint);border-radius:9px;font-size:.8rem;transition:border-color .2s}
+.tk.r{border-color:var(--blue)}.tk.d{border-color:var(--green)}.tk.e{border-color:var(--red)}
+.ti{font-size:14px;width:18px;text-align:center;flex-shrink:0}
+.tb{flex:1;min-width:0}
+.tn{font-weight:500;font-size:.82rem}
+.td{font-size:.67rem;color:var(--mid);margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.spin{width:14px;height:14px;border:2px solid var(--faint);border-top-color:var(--blue);
+      border-radius:50%;animation:sp .7s linear infinite;flex-shrink:0}
+@keyframes sp{to{transform:rotate(360deg)}}
+
+/* ─ 結果 ─ */
+.res{width:100%;max-width:520px;background:var(--card);border:1.5px solid var(--green);
+     border-radius:var(--r);padding:16px 18px;margin-top:8px;display:none}
+.res.v{display:block}.res.e{border-color:var(--red)}
+.rt{font-size:.9rem;font-weight:700;margin-bottom:5px;line-height:1.4}
+.rm{font-size:.68rem;color:var(--mid);margin-bottom:10px}
+.rb{display:inline-flex;align-items:center;gap:5px;background:var(--green);color:#fff;
+    padding:9px 16px;border-radius:8px;font-size:.8rem;font-weight:700;text-decoration:none}
+.em{font-size:.78rem;color:var(--red);line-height:1.65;white-space:pre-wrap;margin-top:5px}
+.ptags{display:flex;flex-wrap:wrap;gap:4px;margin-top:10px}
+.ptag{font-size:.64rem;padding:2px 7px;border-radius:99px;background:var(--paper);
+      border:1px solid var(--faint);color:var(--mid)}
+
+/* ─ ログ ─ */
+.log{width:100%;max-width:520px;display:none;background:#111;border-radius:var(--r);
+     padding:12px 13px;font-family:'JetBrains Mono',monospace;font-size:.68rem;
+     line-height:1.9;max-height:180px;overflow-y:auto;margin-top:8px;color:#555}
+.log.v{display:block}
+.ok{color:#4caf78}.er{color:#ef5350}.in{color:#82b4f5}
+
+/* ─ フッター ─ */
+.ft{width:100%;max-width:520px;text-align:center;font-size:.64rem;color:#bbb;margin-top:22px;line-height:1.8}
+
+/* ─ モーダル ─ */
+.mb{position:fixed;inset:0;background:rgba(0,0,0,.55);display:grid;place-items:center;
+    z-index:100;opacity:0;pointer-events:none;transition:opacity .2s;padding:16px}
+.mb.o{opacity:1;pointer-events:all}
+.mo{background:var(--card);border-radius:16px;padding:24px 20px;width:100%;max-width:380px;
+    transform:scale(.95);transition:transform .2s}
+.mb.o .mo{transform:scale(1)}
+.mo h2{font-size:.95rem;font-weight:700;margin-bottom:7px}
+.mo p{font-size:.78rem;color:var(--mid);line-height:1.7;margin-bottom:4px}
+.mt{font-family:'JetBrains Mono',monospace;font-size:.82rem;color:var(--ink);
+    font-weight:600;display:block;margin:7px 0 14px;word-break:break-all}
+.mbs{display:flex;gap:8px}
+.mbs button{flex:1;padding:12px;border-radius:9px;border:1px solid var(--faint);
+            font-family:inherit;font-size:.84rem;font-weight:700;cursor:pointer}
+.mok{background:var(--ink);color:#fff;border-color:var(--ink)!important}
+
+@keyframes fu{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+.hd,.card,.run{animation:fu .35s ease both}
+.card:nth-child(3){animation-delay:.06s}.card:nth-child(4){animation-delay:.1s}.card:nth-child(5){animation-delay:.14s}
+</style>
+</head>
+<body>
+
+<!-- サーバー状態 -->
+<div class="srv" id="srv">
+  <span class="dot"></span>
+  <span id="srv-msg">クラウドサーバーに接続確認中...</span>
+</div>
+
+<div class="hd">
+  <div class="tag">楽天市場 × はてなブログ</div>
+  <h1>自動投稿ツール</h1>
+  <p class="sub">APIキーを入力して開始するだけ。<br>スマホ・PCどこからでも使えます。</p>
+</div>
+
+<!-- STEP 0: サーバーURL -->
+<div class="card">
+  <div class="sh"><div class="sn" style="background:var(--blue)">🌐</div>
+    <div><div class="st">クラウドサーバーURL</div><div class="ss">Railwayにデプロイしたサーバーのアドレス</div></div>
+  </div>
+  <div class="f">
+    <label>サーバーURL</label>
+    <input type="url" id="srv-url" placeholder="https://your-app.up.railway.app"
+           oninput="saveL();chk()" autocapitalize="none" autocorrect="off">
+    <a class="lh" href="https://railway.app" target="_blank">↗ Railway（無料でデプロイできます）</a>
+  </div>
+  <button class="btn-test" id="ping-btn" onclick="checkSrv()" style="margin-top:10px;width:100%">
+    🔌 サーバーに接続テスト
+  </button>
+</div>
+
+<!-- STEP 1: はてな -->
+<div class="card">
+  <div class="sh"><div class="sn">1</div>
+    <div><div class="st">はてなブログ API</div><div class="ss">投稿先ブログの情報</div></div>
+  </div>
+  <div class="f"><label>はてな ID</label>
+    <input type="text" id="hi" placeholder="your_hatena_id" oninput="saveL();chk()"
+           autocapitalize="none" autocorrect="off">
+  </div>
+  <div class="f"><label>ブログドメイン</label>
+    <input type="text" id="bi" placeholder="yourblog.hatenablog.com" oninput="saveL();chk()"
+           autocapitalize="none" autocorrect="off">
+  </div>
+  <div class="f"><label>AtomPub API キー</label>
+    <input type="password" id="hk" placeholder="設定ページで取得" oninput="saveL();chk()">
+    <a class="lh" href="https://blog.hatena.ne.jp/my/config/detail" target="_blank">
+      ↗ 設定 → 詳細設定 → AtomPub
+    </a>
+  </div>
+</div>
+
+<!-- STEP 2: 楽天 -->
+<div class="card">
+  <div class="sh"><div class="sn">2</div>
+    <div><div class="st">楽天市場 API</div><div class="ss">商品検索（無料）</div></div>
+  </div>
+  <div class="guide">
+    <strong>📋 アクセスキーの場所</strong><br>
+    <a href="https://webservice.rakuten.co.jp/app/list" target="_blank">↗ 楽天アプリ一覧</a>
+    → 詳細を見る →「アクセスキー」欄の 👁️ を押してコピー
+  </div>
+  <div class="f"><label>アクセスキー（Access Key）</label>
+    <input type="password" id="ri" placeholder="アクセスキーを貼り付け" oninput="saveL();chk()">
+  </div>
+  <div class="f"><label>アフィリエイト ID（任意）</label>
+    <input type="text" id="ra" placeholder="空白でも動作します" oninput="saveL()"
+           autocapitalize="none" autocorrect="off">
+  </div>
+  <div class="test-row">
+    <button class="btn-test" id="test-btn" onclick="runTest()" disabled>🔌 接続テスト</button>
+    <span class="test-res" id="test-res"></span>
+  </div>
+</div>
+
+<!-- STEP 3: Claude -->
+<div class="card">
+  <div class="sh"><div class="sn">3</div>
+    <div><div class="st">Claude API（記事自動生成）</div><div class="ss">Anthropic の APIキー</div></div>
+  </div>
+  <div class="f"><label>API キー</label>
+    <input type="password" id="ck" placeholder="sk-ant-xxxxxxxxxxxxxxxx" oninput="saveL();chk()">
+    <a class="lh" href="https://console.anthropic.com/settings/keys" target="_blank">
+      ↗ Anthropic Console → API Keys
+    </a>
+  </div>
+  <div class="f" style="margin-top:12px">
+    <div class="r2">
+      <div><label>1日の投稿回数</label>
+        <select id="pp" onchange="saveL()">
+          <option value="3">3回</option><option value="5" selected>5回</option><option value="8">8回</option>
+        </select>
+      </div>
+      <div><label>投稿モード</label>
+        <select id="pm" onchange="saveL()">
+          <option value="false">即公開</option><option value="true">下書き</option>
+        </select>
+      </div>
+    </div>
+  </div>
+</div>
+
+<button class="run" id="run-btn" onclick="onRun()" disabled>
+  <span id="bi2">⚡</span><span id="bl">自動投稿を開始する</span>
+</button>
+
+<div class="chips" id="chips"></div>
+<div class="pw" id="pw">
+  <div class="pl"><span id="pt">準備中...</span><span id="pp2">0%</span></div>
+  <div class="pt"><div class="pb" id="pb"></div></div>
+</div>
+<div class="tl" id="tl"></div>
+<div class="res" id="res"></div>
+<div class="log" id="logbox"></div>
+
+<div class="ft">
+  入力内容はこのスマホ／PCにのみ保存されます。<br>
+  APIキーはクラウドサーバーに一時的に送信されます（HTTPS通信）。
+</div>
+
+<!-- モーダル -->
+<div class="mb" id="mb">
+  <div class="mo">
+    <h2>自動投稿を開始しますか？</h2>
+    <p>本日 <strong id="mc">5</strong> 回投稿します。</p>
+    <span class="mt" id="mt"></span>
+    <p>このページを開いたままにしてください。</p>
+    <div class="mbs" style="margin-top:14px">
+      <button onclick="closeMd()">キャンセル</button>
+      <button class="mok" onclick="go()">開始する</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const KEY='hap_v5';
+const KW=['便利グッズ','キッチン用品','スマホアクセサリー','ガジェット','文房具',
+          'アウトドア用品','美容グッズ','インテリア雑貨','収納グッズ','旅行グッズ',
+          'ゲーミング','ペット用品','掃除グッズ','調理器具','防災グッズ',
+          '家電','おしゃれ雑貨','節約グッズ','スポーツ用品','健康グッズ'];
+
+let sched=[],posted=[],timers=[],running=false,srvOk=false;
+let API='';  // サーバーURLは入力欄から取得
+
+/* ── 永続化 ── */
+const today=()=>{const d=new Date();return `${d.getFullYear()}-${d.getMonth()+1}-${d.getDate()}`};
+function saveL(){
+  localStorage.setItem(KEY,JSON.stringify({
+    sched,posted,date:today(),
+    su:g('srv-url').value,
+    hi:g('hi').value,bi:g('bi').value,hk:g('hk').value,
+    ri:g('ri').value,ra:g('ra').value,ck:g('ck').value,
+    pp:g('pp').value,pm:g('pm').value,
+  }));
+}
+function loadL(){
+  try{
+    const d=JSON.parse(localStorage.getItem(KEY)||'{}');
+    const s=(id,val)=>{if(val!=null&&val!=='')g(id).value=val};
+    s('srv-url',d.su);
+    s('hi',d.hi);s('bi',d.bi);s('hk',d.hk);
+    s('ri',d.ri);s('ra',d.ra);s('ck',d.ck);
+    s('pp',d.pp);s('pm',d.pm);
+    if(d.date===today()){sched=d.sched||[];posted=d.posted||[];}
+  }catch(e){}
+}
+
+const g=id=>document.getElementById(id);
+const v=id=>g(id).value.trim();
+const apiBase=()=>v('srv-url').replace(/\/+$/,'');
+
+/* ── サーバー確認 ── */
+async function checkSrv(){
+  const bar=g('srv'),msg=g('srv-msg');
+  const url=apiBase();
+  if(!url){bar.className='srv err';msg.textContent='サーバーURLを入力してください';srvOk=false;chk();return;}
+  bar.className='srv';msg.textContent='接続確認中...';
+  try{
+    const r=await fetch(`${url}/ping`,{signal:AbortSignal.timeout(5000)});
+    const d=await r.json();
+    if(d.ok){
+      srvOk=true;bar.className='srv ok';
+      msg.textContent=`接続OK (v${d.version}) — ${url.replace('https://','').slice(0,30)}`;
+      chk();return;
+    }
+  }catch(e){}
+  srvOk=false;bar.className='srv err';
+  msg.textContent='接続失敗 — URLを確認してください';
+  chk();
+}
+
+function chk(){
+  const filled=v('srv-url')&&v('hi')&&v('bi')&&v('hk')&&v('ri')&&v('ck');
+  g('run-btn').disabled=!srvOk||!filled||running;
+  g('test-btn').disabled=!srvOk||!v('ri');
+}
+
+/* ── 楽天接続テスト ── */
+async function runTest(){
+  const btn=g('test-btn'),res=g('test-res');
+  btn.disabled=true;res.className='test-res';res.textContent='テスト中...';
+  try{
+    const r=await fetch(`${apiBase()}/api/test`,{
+      method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({rakutenId:v('ri'),rakutenAff:v('ra')||''}),
+    });
+    const d=await r.json();
+    if(d.ok){res.className='test-res ok';res.textContent=`✅ OK — "${d.sample}"`;}
+    else{res.className='test-res err';res.textContent=`❌ ${d.error}`;}
+  }catch(e){res.className='test-res err';res.textContent=`❌ ${e.message}`;}
+  finally{btn.disabled=false;}
+}
+
+/* ── スケジュール ── */
+function genSch(n){
+  const H0=7,H1=23,range=(H1-H0)*60,gap=Math.max(60,Math.floor(range/(n+1))-10);
+  const s=[];
+  for(let t=0;t<5000&&s.length<n;t++){
+    const m=Math.floor(Math.random()*range);
+    if(s.every(x=>Math.abs(x-m)>=gap))s.push(m);
+  }
+  return s.sort((a,b)=>a-b).map(m=>{
+    const h=H0+Math.floor(m/60),mi=m%60;
+    return `${String(h).padStart(2,'0')}:${String(mi).padStart(2,'0')}`;
+  });
+}
+
+/* ── モーダル ── */
+function onRun(){
+  if(!sched.length){sched=genSch(parseInt(v('pp')));posted=[];}
+  g('mc').textContent=v('pp');g('mt').textContent=sched.join('  /  ');
+  g('mb').classList.add('o');
+}
+function closeMd(){g('mb').classList.remove('o');}
+
+/* ── 開始 ── */
+function go(){
+  closeMd();running=true;saveL();
+  renderChips();
+  g('run-btn').className='run on';g('bl').textContent='稼働中...';g('bi2').textContent='🟢';
+  g('run-btn').disabled=true;
+  g('logbox').classList.add('v');g('tl').classList.add('v');g('pw').classList.add('v');
+  addLog('in',`スケジュール: ${sched.join(', ')}`);
+  schedAll();
+}
+
+/* ── スケジューラ ── */
+function renderChips(){
+  const row=g('chips');row.className='chips v';
+  row.innerHTML=sched.map((t,i)=>{
+    const d=posted.includes(i),nx=!posted.includes(i)&&sched.findIndex((_,j)=>!posted.includes(j))===i;
+    return `<span class="chip${d?' d':nx?' a':''}" id="c${i}">${d?'✓':nx?'→':'○'} ${t}</span>`;
+  }).join('');
+}
+function schedAll(){
+  timers.forEach(clearTimeout);timers=[];
+  const now=new Date();
+  sched.forEach((t,i)=>{
+    if(posted.includes(i))return;
+    const [h,m]=t.split(':').map(Number);
+    const tgt=new Date(now.getFullYear(),now.getMonth(),now.getDate(),h,m,0);
+    const delay=tgt-now;
+    if(delay<=0){addLog('in',`${t} は過去 → 即実行`);setTimeout(()=>runPost(i),300);}
+    else{addLog('in',`${t} に予約（あと${Math.round(delay/60000)}分）`);timers.push(setTimeout(()=>runPost(i),delay));}
+  });
+}
+
+/* ── 1投稿 ── */
+async function runPost(idx){
+  if(posted.includes(idx))return;
+  const kw=KW[Math.floor(Math.random()*KW.length)];
+  const ts=sched[idx];
+  addLog('in',`─── 投稿 ${idx+1}/${sched.length}（${ts}）${kw} ───`);
+  chipSt(idx,'a');setProg(5,'開始...');
+  setTasks([
+    {id:'t1',icon:'🔍',name:'楽天 商品検索',detail:`"${kw}"`},
+    {id:'t2',icon:'✍️', name:'Claude 記事生成',detail:'タイトル・本文を作成'},
+    {id:'t3',icon:'📮',name:'はてな 投稿',detail:'AtomPub API'},
+  ]);
+
+  const payload={
+    rakutenId: v('ri'),  rakutenAff:v('ra')||'',
+    claudeKey: v('ck'),
+    hatenaId:  v('hi'),  blogId:v('bi'), hatenaKey:v('hk'),
+    keyword:kw, draft:v('pm')==='true',
+    categories:['おすすめ商品','楽天市場','お買い物'],
+    tone:'親しみやすく具体的なメリットを伝える口語体',
+  };
+
+  try{
+    tkSt('t1','r');setProg(10,'商品検索中...');
+    const r=await fetch(`${apiBase()}/api/run`,{
+      method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify(payload),
+    });
+    const d=await r.json();
+    if(!d.ok)throw new Error(d.error||'不明なエラー');
+
+    tkSt('t1','d','5件取得');setProg(40,'記事生成中...');
+    tkSt('t2','d',d.title||'生成完了');setProg(75,'投稿中...');
+    tkSt('t3','d',d.url||'完了');setProg(100,'完了');
+
+    addLog('ok',`✅ ${d.title}`);
+    posted.push(idx);saveL();chipSt(idx,'d');
+    showRes(true,d.title,kw,d.products||[],d.url,ts);
+  }catch(err){
+    addLog('er',`❌ ${err.message}`);
+    setProg(100,'エラー');chipSt(idx,'e');
+    ['t1','t2','t3'].forEach(id=>{const el=g(id);if(el&&el.className.includes('r'))tkSt(id,'e','エラー');});
+    showRes(false,'',kw,[],''  ,ts,err.message);
+  }
+}
+
+/* ── UI ── */
+function setProg(p,l){g('pb').style.width=p+'%';g('pp2').textContent=p+'%';if(l)g('pt').textContent=l;}
+function setTasks(tasks){
+  g('tl').innerHTML=tasks.map(t=>
+    `<div class="tk" id="${t.id}">
+      <span class="ti">${t.icon}</span>
+      <div class="tb"><div class="tn">${t.name}</div><div class="td" id="${t.id}d">${t.detail}</div></div>
+    </div>`).join('');
+}
+function tkSt(id,st,det){
+  const el=g(id);if(!el)return;
+  el.className=`tk${st==='r'?' r':st==='d'?' d':st==='e'?' e':''}`;
+  const ic=el.querySelector('.ti,.spin');
+  if(ic)ic.outerHTML=st==='r'?'<span class="spin"></span>':
+    `<span class="ti">${st==='d'?'✅':st==='e'?'❌':'⏳'}</span>`;
+  if(det)g(id+'d').textContent=det;
+}
+function chipSt(i,st){
+  const c=g(`c${i}`);if(!c)return;
+  c.className=`chip${st==='d'?' d':st==='a'?' a':st==='e'?' e':''}`;
+  c.textContent=(st==='d'?'✓ ':st==='a'?'→ ':st==='e'?'✗ ':'○ ')+sched[i];
+  if(st==='d'){const nx=sched.findIndex((_,j)=>!posted.includes(j));if(nx>=0)chipSt(nx,'a');}
+}
+function showRes(ok,title,kw,prods,url,ts,err){
+  const el=g('res');el.className=`res v${ok?'':' e'}`;
+  el.innerHTML=ok
+    ?`<div class="rt">${esc(title)}</div>
+      <div class="rm">${ts} · ${kw} · ${new Date().toLocaleString('ja-JP')}</div>
+      ${url?`<a class="rb" href="${esc(url)}" target="_blank">↗ ブログで確認</a>`:''}
+      <div class="ptags">${(prods||[]).map(p=>`<span class="ptag">${esc(String(p).slice(0,14))}</span>`).join('')}</div>`
+    :`<div class="rt">投稿に失敗しました</div><div class="em">${esc(err||'不明なエラー')}</div>`;
+}
+function addLog(type,msg){
+  const box=g('logbox'),now=new Date().toLocaleTimeString('ja-JP');
+  const cls={ok:'ok',er:'er',in:'in'}[type]||'';
+  const row=document.createElement('div');
+  row.innerHTML=`<span style="color:#444">[${now}]</span> <span class="${cls}">${esc(msg)}</span>`;
+  box.appendChild(row);box.scrollTop=box.scrollHeight;
+}
+function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
+
+/* ── 初期化 ── */
+loadL();chk();
+if(v('srv-url'))checkSrv();
+</script>
+</body>
+</html>
